@@ -1,0 +1,25 @@
+; Stealth knife kill data.
+; The paired animation controller is ported in stages. Keep disabled until the
+; matching hand/NPC animation assets and controller are installed.
+[knife_kills]
+enabled         = false
+hands           = knife_kills
+men             = actors\knife_kills\men.omf
+reach           = 1.15
+aside           = 55
+steps           = 0.25
+comes_in        = 0.35
+low_neck        = 1.15
+lying_neck      = 0.62
+kills           =
+
+; Sequence sections follow this format. enters and leaves are comma-separated
+; times in seconds, one pair for each blade strike. No wound/gore/blood data.
+; [knife_behind_throat]
+; side            = behind
+; man             = calm
+; distance        = 0.5
+; enters          = 0.86
+; leaves          = 1.22
+; lets_go         = 2.25
+; moments         = 0, 0.11, 0.22, 2.73
