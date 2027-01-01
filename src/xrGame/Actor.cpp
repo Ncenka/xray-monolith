@@ -3379,8 +3379,20 @@ bool CActor::TryBeginKnifeKill(CWeaponKnife* knife)
     // replace the paired clip with its ordinary locomotion animation.
     if (npc_motion_ready)
     {
+        const MotionID npc_motion = npc_model->ID_Cycle_Safe(target.definition->npc_motion);
+        const float npc_clip_seconds = npc_model->get_animation_length(npc_motion);
+        if (npc_clip_seconds <= EPS_L)
+        {
+            npc->SetScriptControl(false, control_name);
+            npc->movement().enable_movement(movement_was_enabled);
+            if (npc->character_physics_support())
+                npc->character_physics_support()->movement()->SetNonInteractive(false);
+            return false;
+        }
+
         CScriptEntityAction action;
         CScriptAnimationAction animation(target.definition->npc_motion.c_str());
+        animation.SetSpeed(npc_clip_seconds / target.definition->duration);
         action.SetAction(animation);
         npc->AddAction(&action);
     }
