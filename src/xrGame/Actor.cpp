@@ -3240,7 +3240,8 @@ bool CActor::FindKnifeKillTarget(KnifeKillTarget& target, float chance)
     for (CObject* object : around)
     {
         CAI_Stalker* const npc = smart_cast<CAI_Stalker*>(object);
-        if (!npc || !npc->g_Alive() || !npc->getEnabled() || npc->PPhysicsShell())
+        if (!npc || !npc->g_Alive() || !npc->getEnabled() || npc->m_wounded || npc->getDestroy() ||
+            !npc->Visual() || npc->PPhysicsShell())
             continue;
         if (std::abs(npc->Position().y - Position().y) > m_knife_kills.steps)
             continue;
@@ -3262,7 +3263,7 @@ bool CActor::FindKnifeKillTarget(KnifeKillTarget& target, float chance)
         const KnifeKills::Man posture = neck_height < m_knife_kills.low_neck
             ? KnifeKills::Man::Low
             : KnifeKills::Man::Calm;
-        const bool alert = npc->movement().mental_state() == eMentalStateDanger;
+        const bool alert = npc->movement().mental_state() == MonsterSpace::eMentalStateDanger || npc->memory().enemy().selected();
         const KnifeKills::Man state = posture == KnifeKills::Man::Low
             ? posture
             : alert ? KnifeKills::Man::Alert : KnifeKills::Man::Calm;
