@@ -149,7 +149,7 @@ bool KnifeKills::Load(const CInifile& settings)
     m_last = nullptr;
     hands = nullptr;
     men_clips = nullptr;
-    reach = aside = steps = comes_in = low_neck = lying_neck = 0.f;
+    reach = aside = steps = comes_in = low_neck = lying_neck = power = impulse = 0.f;
 
     if (!settings.section_exist(common_section) ||
         !settings.line_exist(common_section, "enabled") ||
@@ -173,6 +173,10 @@ bool KnifeKills::Load(const CInifile& settings)
         low_neck = settings.r_float(common_section, "low_neck");
     if (settings.line_exist(common_section, "lying_neck"))
         lying_neck = settings.r_float(common_section, "lying_neck");
+    if (settings.line_exist(common_section, "power"))
+        power = settings.r_float(common_section, "power");
+    if (settings.line_exist(common_section, "impulse"))
+        impulse = settings.r_float(common_section, "impulse");
 
     if (!settings.line_exist(common_section, "kills"))
         return false;
