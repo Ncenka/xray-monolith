@@ -3306,23 +3306,48 @@ bool CActor::FindKnifeKillTarget(KnifeKillTarget& target, float chance)
         if (choices.empty())
             continue;
 
+        // Each clip expects the player to stand at its own measured distance.
+        const KnifeKills::Definition* selected = nullptr;
+        Fvector player_start;
+        constexpr float ground_probe = 0.8f;
+        for (const KnifeKills::Definition* choice : choices)
+        {
+            Fvector there = npc->Position();
+            there.mad(way, -choice->distance);
+            there.y = npc->Position().y;
+
+            collide::rq_result ground;
+            if (!Level().ObjectSpace.RayPick(Fvector{there.x, there.y + ground_probe, there.z},
+                    {0.f, -1.f, 0.f}, ground_probe + m_knife_kills.steps,
+                    collide::rqtStatic, ground, this))
+                continue;
+
+            there.y += ground_probe - ground.range;
+            selected = choice;
+            player_start = there;
+            break;
+        }
+        if (!selected)
+            continue;
+
         IKinematicsAnimated* const animated = smart_cast<IKinematicsAnimated*>(npc->Visual());
         if (!animated || !animated->LoadMotionFile(m_knife_kills.men_clips.c_str()) ||
-            !animated->ID_Cycle_Safe(choices.front()->npc_motion).valid())
+            !animated->ID_Cycle_Safe(selected->npc_motion).valid())
             continue;
 
         constexpr pcstr hands_motions = "anomaly_weapons\\hud_hands_animation\\knife_kills.omf";
         if (!g_player_hud || !g_player_hud->m_model || !g_player_hud->m_model_2 ||
             !g_player_hud->m_model->LoadMotionFile(hands_motions) ||
             !g_player_hud->m_model_2->LoadMotionFile(hands_motions) ||
-            !g_player_hud->m_model->ID_Cycle_Safe(choices.front()->hands_clip).valid() ||
-            !g_player_hud->m_model_2->ID_Cycle_Safe(choices.front()->hands_clip).valid())
+            !g_player_hud->m_model->ID_Cycle_Safe(selected->hands_clip).valid() ||
+            !g_player_hud->m_model_2->ID_Cycle_Safe(selected->hands_clip).valid())
             continue;
 
         nearest = distance + angle;
         target.npc = npc;
-        target.definition = choices.front();
+        target.definition = selected;
         target.approach = way;
+        target.player_start = player_start;
         target.side = side;
         target.posture = state;
     }
@@ -3357,7 +3382,23 @@ bool CActor::TryBeginKnifeKill(CWeaponKnife* knife)
     npc->movement().clear_path();
     npc->movement().enable_movement(false);
     if (npc->character_physics_support())
+    {
         npc->character_physics_support()->movement()->SetVelocity(Fvector().set(0.f, 0.f, 0.f));
+        npc->character_physics_support()->movement()->SetNonInteractive(true);
+    }
+
+    Fvector checked_position = target.player_start;
+    if (!character_physics_support()->movement()->TryPosition(checked_position) ||
+        checked_position.distance_to(target.player_start) > 0.25f)
+    {
+        if (npc->character_physics_support())
+            npc->character_physics_support()->movement()->SetNonInteractive(false);
+        npc->SetScriptControl(false, control_name);
+        npc->movement().enable_movement(movement_was_enabled);
+        if (npc->character_physics_support())
+            npc->character_physics_support()->movement()->SetNonInteractive(false);
+        return false;
+    }
 
     IKinematicsAnimated* const npc_model = smart_cast<IKinematicsAnimated*>(npc->Visual());
     const bool npc_motion_started =
@@ -3374,6 +3415,13 @@ bool CActor::TryBeginKnifeKill(CWeaponKnife* knife)
         npc->movement().enable_movement(movement_was_enabled);
         return false;
     }
+
+    Fmatrix actor_frame{Fidentity};
+    actor_frame.k = target.approach;
+    actor_frame.j.set(0.f, 1.f, 0.f);
+    actor_frame.i.crossproduct(actor_frame.j, actor_frame.k);
+    actor_frame.c = checked_position;
+    character_physics_support()->ForceTransform(actor_frame);
 
     m_knife_kills.Played(target.definition);
     m_knife_kill_act.npc_id = npc->ID();
@@ -3425,6 +3473,8 @@ void CActor::UpdateKnifeKill()
             npc->SetScriptControl(false, shared_str("stealth_knife_kill"));
             m_knife_kill_act.npc_controlled = false;
             npc->movement().enable_movement(m_knife_kill_act.npc_movement_was_enabled);
+            if (npc->character_physics_support())
+                npc->character_physics_support()->movement()->SetNonInteractive(false);
 
             // Use the engine's normal death path. No custom wounds, gore, blood,
             // particles, overlays or knife-stab effects are created here.
@@ -3450,6 +3500,8 @@ void CActor::CancelKnifeKill()
     {
         npc->SetScriptControl(false, shared_str("stealth_knife_kill"));
         npc->movement().enable_movement(m_knife_kill_act.npc_movement_was_enabled);
+        if (npc->character_physics_support())
+            npc->character_physics_support()->movement()->SetNonInteractive(false);
         m_knife_kill_act.npc_controlled = false;
     }
 
