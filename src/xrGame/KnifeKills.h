@@ -37,6 +37,8 @@ public:
     };
 
     KnifeKills() = default;
+
+    static Side SideOf(const Fvector& ahead, const Fvector& way);
     bool Load(const CInifile& settings);
     xr_vector<const Definition*> Choose(Side side, Man man, float chance) const;
     void Played(const Definition* definition);
