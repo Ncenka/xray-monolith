@@ -2514,7 +2514,7 @@ bool player_hud::PlayStealthKnifeKillMotion(LPCSTR motion, float duration)
         speeds[i] = clip_seconds / duration;
     }
 
-    for (size_t i = 0; i < std::size(models); ++i)
+    for (size_t i = 0; i < 2; ++i)
     {
         const CMotionDef* definition = models[i]->LL_GetMotionDef(ids[i]);
         if (!definition)
