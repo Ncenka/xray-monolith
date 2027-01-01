@@ -1151,27 +1151,53 @@ bool CKinematicsAnimated::LoadMotionFile(LPCSTR path)
     if (!data)
         return false;
 
-    // motions_value::load() expects the OMF to describe the same bone set as the
-    // receiving skeleton. Check it first so an incompatible file cannot assert
-    // or leave a half-created motion slot.
-    IReader* bone_names = data->open_chunk(OGF_S_BONE_NAMES);
-    bool compatible = bone_names != nullptr;
+    // OMF motion tracks are mapped by the partition list in OGF_S_SMPARAMS
+    // (not by an OGF_S_BONE_NAMES chunk, which belongs to model geometry).
+    // Validate the same remap table that shared_motions::load() will consume.
+    IReader* params = data->open_chunk(OGF_S_SMPARAMS);
+    bool compatible = params != nullptr;
     if (compatible)
     {
-        const u32 count = bone_names->r_u32();
-        compatible = count == bones->size();
-        for (u32 i = 0; i < count; ++i)
-        {
-            string256 bone_name, parent_name;
-            bone_names->r_stringZ(bone_name, sizeof(bone_name));
-            bone_names->r_stringZ(parent_name, sizeof(parent_name));
-            bone_names->advance(sizeof(Fobb));
+        const u16 version = params->r_u16();
+        const u16 partition_count = params->r_u16();
+        compatible = version <= xrOGF_SMParamsVersion;
 
-            strlwr(bone_name);
-            if (LL_BoneID(bone_name) == BI_NONE)
-                compatible = false;
+        xr_vector<u8> mapped_bones(bones->size(), 0);
+        xr_vector<u8> mapped_indices(bones->size(), 0);
+        u32 mapped_count = 0;
+        string128 partition_name;
+        string128 bone_name;
+
+        for (u16 partition = 0; compatible && partition < partition_count; ++partition)
+        {
+            params->r_stringZ(partition_name, sizeof(partition_name));
+            const u16 partition_bones = params->r_u16();
+            mapped_count += partition_bones;
+
+            for (u16 i = 0; i < partition_bones; ++i)
+            {
+                params->r_stringZ(bone_name, sizeof(bone_name));
+                const u32 source_index = params->r_u32();
+                strlwr(bone_name);
+
+                const u16 target_bone = LL_BoneID(bone_name);
+                if (target_bone == BI_NONE || source_index >= bones->size() ||
+                    mapped_bones[target_bone] || mapped_indices[source_index])
+                {
+                    compatible = false;
+                    break;
+                }
+
+                mapped_bones[target_bone] = 1;
+                mapped_indices[source_index] = 1;
+            }
         }
-        bone_names->close();
+
+        compatible = compatible && mapped_count == bones->size();
+        for (u32 i = 0; compatible && i < bones->size(); ++i)
+            compatible = mapped_bones[i] && mapped_indices[i];
+
+        params->close();
     }
 
     if (!compatible)
