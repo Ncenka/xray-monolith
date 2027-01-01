@@ -29,6 +29,8 @@ public:
     bool m_use_animation_movement_controller;
     MonsterSpace::EScriptMonsterAnimAction m_tAnimAction;
     int anim_index;
+    float m_fSpeed = 1.f;
+    void SetSpeed(float speed) { m_fSpeed = _max(speed, EPS_L); }
 
 public:
     IC CScriptAnimationAction();

@@ -20,6 +20,7 @@
 #include "script_export_space.h"
 
 #include "player_hud_legs.h"
+#include "KnifeKills.h"
 
 #ifdef STATIONARYMGUN_NEW
 #include "WeaponStatMgun.h"
@@ -35,6 +36,8 @@ class CGameTaskRegistryWrapper;
 class CGameNewsRegistryWrapper;
 class CCharacterPhysicsSupport;
 class CActorCameraManager;
+class CAI_Stalker;
+class CWeaponKnife;
 // refs
 class ENGINE_API CCameraBase;
 class ENGINE_API CBoneInstance;
@@ -157,6 +160,25 @@ public:
 
 public:
     virtual void Load(LPCSTR section);
+
+    struct KnifeKillTarget
+    {
+        CAI_Stalker* npc = nullptr;
+        const KnifeKills::Definition* definition = nullptr;
+        Fvector approach;
+        Fvector player_start;
+        KnifeKills::Side side = KnifeKills::Side::Behind;
+        KnifeKills::Man posture = KnifeKills::Man::Calm;
+    };
+
+    KnifeKills& knife_kills() { return m_knife_kills; }
+    const KnifeKills& knife_kills() const { return m_knife_kills; }
+    bool FindKnifeKillTarget(KnifeKillTarget& target, float chance);
+    bool TryBeginKnifeKill(CWeaponKnife* knife);
+    bool IsKnifeKillActive() const;
+    void UpdateKnifeKill();
+    void UpdateKnifeKillCamera();
+    void CancelKnifeKill();
     virtual void RenderCamAttached(IDSGraphManager* DM);
 
     virtual void shedule_Update(u32 T);
@@ -956,7 +978,23 @@ private:
     xr_vector<ISpatialShared> ISpatialResult;
 
 private:
+    struct KnifeKillAct
+    {
+        u16 npc_id = u16(-1);
+        u16 knife_id = u16(-1);
+        const KnifeKills::Definition* definition = nullptr;
+        Fmatrix player_frame{Fidentity};
+        BodyPose pose{};
+        u32 began = 0;
+        bool active = false;
+        bool npc_controlled = false;
+        bool npc_movement_was_enabled = false;
+        bool npc_released = false;
+    };
+
     CLocationManager* m_location_manager;
+    KnifeKills m_knife_kills;
+    KnifeKillAct m_knife_kill_act;
 
 public:
     IC const CLocationManager& locations() const

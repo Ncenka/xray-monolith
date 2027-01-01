@@ -31,6 +31,9 @@
 #include "../xrEngine/xr_input.h"
 //
 #include "Actor.h"
+#include "WeaponKnife.h"
+#include "ai/stalker/ai_stalker.h"
+#include "script_entity_action.h"
 #include "ActorAnimation.h"
 #include "actor_anim_defs.h"
 #include "HudItem.h"
@@ -258,6 +261,7 @@ CActor::CActor() : CEntityAlive(), current_ik_cam_shift(0)
 
 CActor::~CActor()
 {
+    CancelKnifeKill();
     m_legs_controller.destroy();
     xr_delete(m_location_manager);
     xr_delete(m_memory);
@@ -292,6 +296,7 @@ CActor::~CActor()
 
 void CActor::reinit()
 {
+    CancelKnifeKill();
     character_physics_support()->movement()->CreateCharacter();
     character_physics_support()->movement()->SetPhysicsRefObject(this);
     CEntityAlive::reinit();
@@ -355,6 +360,7 @@ void set_box_y_offset(LPCSTR section, CPHMovementControl& mc, u32 box_num, float
 void CActor::Load(LPCSTR section)
 {
     inherited::Load(section);
+    m_knife_kills.Load(*pSettings);
     material().Load(section);
     CInventoryOwner::Load(section);
     m_location_manager->Load(section);
@@ -547,6 +553,9 @@ struct playing_pred
 
 void CActor::Hit(SHit* pHDS)
 {
+    if (IsKnifeKillActive())
+        CancelKnifeKill();
+
     bool b_initiated = pHDS->aim_bullet; // physics strike by poltergeist
 
     pHDS->aim_bullet = false;
@@ -860,6 +869,7 @@ extern BOOL firstPersonDeath;
 
 void CActor::Die(CObject* who)
 {
+    CancelKnifeKill();
 #ifdef HOLDERCUSTOM_NEW
     use_HolderEx(NULL, true);
 #endif
@@ -1162,6 +1172,7 @@ void CActor::UpdateCL()
 
     inherited::UpdateCL();
     m_pPhysics_support->in_UpdateCL();
+    UpdateKnifeKill();
 
     pickup_result_t pickup_result = {true, false};
     if (g_Alive())
@@ -1175,6 +1186,7 @@ void CActor::UpdateCL()
     {
         PROF_EVENT("Actor: camera update", PROF_CAT(GameLogic));
         cam_Update(float(Device.dwTimeDelta) / 1000.0f, currentFOV());
+        UpdateKnifeKillCamera();
     }
 
 #ifndef DEDICATED_SERVER
@@ -3180,4 +3192,361 @@ void CActor::removeFPCam()
         Cameras().RemoveCamEffector(m_FPCam);
         m_FPCam = NULL;
     }
+}
+
+
+bool CActor::FindKnifeKillTarget(KnifeKillTarget& target, float chance)
+{
+    target = {};
+    if (!m_knife_kills.Enabled() || !g_Alive() || m_holder || !cam_Active() || !cam_FirstEye())
+        return false;
+
+    CInventoryItem* const carried_knife = inventory().ItemFromSlot(KNIFE_SLOT);
+    if (!smart_cast<CWeaponKnife*>(carried_knife) || inventory().IsSlotBlocked(carried_knife))
+        return false;
+
+    Fvector ahead = cam_Active()->Direction();
+    ahead.y = 0.f;
+    if (ahead.magnitude() < 0.2f)
+        return false;
+    ahead.normalize();
+
+    const Fvector eye = cam_FirstEye()->Position();
+    xr_vector<CObject*> around;
+    Level().ObjectSpace.GetNearest(around, Position(), m_knife_kills.reach + 1.f, this);
+
+    float nearest = flt_max;
+    for (CObject* object : around)
+    {
+        CAI_Stalker* const npc = smart_cast<CAI_Stalker*>(object);
+        if (!npc || !npc->g_Alive() || !npc->getEnabled() || npc->m_wounded || npc->getDestroy() ||
+            !npc->Visual() || npc->PPhysicsShell())
+            continue;
+        if (std::abs(npc->Position().y - Position().y) > m_knife_kills.steps)
+            continue;
+
+        IKinematics* const skeleton = smart_cast<IKinematics*>(npc->Visual());
+        if (!skeleton)
+            continue;
+
+        const u16 neck = skeleton->LL_BoneID("bip01_neck");
+        if (neck == BI_NONE)
+            continue;
+
+        Fvector throat;
+        npc->XFORM().transform_tiny(throat, skeleton->LL_GetTransform(neck).c);
+        const float neck_height = throat.y - npc->Position().y;
+        if (neck_height < m_knife_kills.lying_neck)
+            continue;
+
+        const KnifeKills::Man posture = neck_height < m_knife_kills.low_neck
+            ? KnifeKills::Man::Low
+            : KnifeKills::Man::Calm;
+        const bool alert = npc->movement().mental_state() == MonsterSpace::eMentalStateDanger || npc->memory().enemy().selected();
+        const KnifeKills::Man state = posture == KnifeKills::Man::Low
+            ? posture
+            : alert ? KnifeKills::Man::Alert : KnifeKills::Man::Calm;
+
+        Fvector way = npc->Position();
+        way.y = Position().y;
+        way.sub(Position());
+        const float distance = way.magnitude();
+        if (distance > m_knife_kills.reach || distance < EPS_L)
+            continue;
+        way.div(distance);
+
+        const float angle = std::acos(clampr(way.dotproduct(ahead), -1.f, 1.f));
+        if (angle > m_knife_kills.aside || distance + angle >= nearest)
+            continue;
+
+        Fvector to_throat;
+        to_throat.sub(throat, eye);
+        const float sight_distance = to_throat.magnitude();
+        if (sight_distance < EPS_L)
+            continue;
+
+        collide::rq_result obstruction;
+        if (Level().ObjectSpace.RayPick(eye, to_throat.div(sight_distance), sight_distance,
+                collide::rqtBoth, obstruction, this) &&
+            obstruction.O != object && (!obstruction.O || obstruction.O->H_Root() != object))
+            continue;
+
+        Fvector faces = npc->XFORM().k;
+        faces.y = 0.f;
+        if (faces.magnitude() < EPS_L)
+            continue;
+        faces.normalize();
+
+        const KnifeKills::Side side = KnifeKills::SideOf(faces, way);
+        const xr_vector<const KnifeKills::Definition*> choices = m_knife_kills.Choose(side, state, chance);
+        if (choices.empty())
+            continue;
+
+        // Each clip expects the player to stand at its own measured distance.
+        const KnifeKills::Definition* selected = nullptr;
+        Fvector player_start;
+        constexpr float ground_probe = 0.8f;
+        for (const KnifeKills::Definition* choice : choices)
+        {
+            Fvector there = npc->Position();
+            there.mad(way, -choice->distance);
+            there.y = npc->Position().y;
+
+            collide::rq_result ground;
+            if (!Level().ObjectSpace.RayPick(Fvector{there.x, there.y + ground_probe, there.z},
+                    {0.f, -1.f, 0.f}, ground_probe + m_knife_kills.steps,
+                    collide::rqtStatic, ground, this))
+                continue;
+
+            there.y += ground_probe - ground.range;
+            selected = choice;
+            player_start = there;
+            break;
+        }
+        if (!selected)
+            continue;
+
+        IKinematicsAnimated* const animated = smart_cast<IKinematicsAnimated*>(npc->Visual());
+        if (!animated || !animated->LoadMotionFile(m_knife_kills.men_clips.c_str()) ||
+            !animated->ID_Cycle_Safe(selected->npc_motion).valid())
+            continue;
+
+        constexpr pcstr hands_motions = "anomaly_weapons\\hud_hands_animation\\knife_kills.omf";
+        if (!g_player_hud || !g_player_hud->m_model || !g_player_hud->m_model_2 ||
+            !g_player_hud->m_model->LoadMotionFile(hands_motions) ||
+            !g_player_hud->m_model_2->LoadMotionFile(hands_motions) ||
+            !g_player_hud->m_model->ID_Cycle_Safe(selected->hands_clip).valid() ||
+            !g_player_hud->m_model_2->ID_Cycle_Safe(selected->hands_clip).valid())
+            continue;
+
+        nearest = distance + angle;
+        target.npc = npc;
+        target.definition = selected;
+        target.approach = way;
+        target.player_start = player_start;
+        target.side = side;
+        target.posture = state;
+    }
+
+    return target.npc && target.definition;
+}
+
+bool CActor::TryBeginKnifeKill(CWeaponKnife* knife)
+{
+    if (m_knife_kill_act.active)
+        return true;
+
+    CInventoryItem* const carried = inventory().ItemFromSlot(KNIFE_SLOT);
+    if (!knife || carried != knife)
+        return false;
+
+    KnifeKillTarget target;
+    if (!FindKnifeKillTarget(target, ::Random.randF()))
+        return false;
+
+    CAI_Stalker* const npc = target.npc;
+    if (!npc || npc->GetScriptControl() || !npc->can_script_capture() || !target.definition)
+        return false;
+
+    const shared_str control_name = "stealth_knife_kill";
+    const bool movement_was_enabled = npc->movement().enabled();
+
+    npc->SetScriptControl(true, control_name);
+    if (!npc->GetScriptControl())
+        return false;
+
+    npc->inventory().Action(kWPN_FIRE, CMD_STOP);
+    npc->movement().clear_path();
+    npc->movement().enable_movement(false);
+    if (npc->character_physics_support())
+    {
+        npc->character_physics_support()->movement()->SetVelocity(Fvector().set(0.f, 0.f, 0.f));
+        npc->character_physics_support()->movement()->SetNonInteractive(true);
+    }
+
+    Fvector checked_position = target.player_start;
+    if (!character_physics_support()->movement()->TryPosition(checked_position) ||
+        checked_position.distance_to(target.player_start) > 0.25f)
+    {
+        npc->SetScriptControl(false, control_name);
+        npc->movement().enable_movement(movement_was_enabled);
+        if (npc->character_physics_support())
+            npc->character_physics_support()->movement()->SetNonInteractive(false);
+        return false;
+    }
+
+    IKinematicsAnimated* const npc_model = smart_cast<IKinematicsAnimated*>(npc->Visual());
+    const bool npc_motion_ready = npc_model && npc_model->ID_Cycle_Safe(target.definition->npc_motion).valid();
+
+    // Use the engine's script-animation path so CAI_Stalker::UpdateCL does not
+    // replace the paired clip with its ordinary locomotion animation.
+    if (npc_motion_ready)
+    {
+        const MotionID npc_motion = npc_model->ID_Cycle_Safe(target.definition->npc_motion);
+        const float npc_clip_seconds = npc_model->get_animation_length(npc_motion);
+        if (npc_clip_seconds <= EPS_L)
+        {
+            npc->SetScriptControl(false, control_name);
+            npc->movement().enable_movement(movement_was_enabled);
+            if (npc->character_physics_support())
+                npc->character_physics_support()->movement()->SetNonInteractive(false);
+            return false;
+        }
+
+        CScriptEntityAction action;
+        CScriptAnimationAction animation(target.definition->npc_motion.c_str());
+        animation.SetSpeed(npc_clip_seconds / target.definition->duration);
+        action.SetAction(animation);
+        npc->AddAction(&action);
+    }
+
+    const bool hands_motion_started =
+        g_player_hud && g_player_hud->PlayStealthKnifeKillMotion(target.definition->hands_clip,
+                                                                 target.definition->duration);
+
+    if (!npc_motion_ready || !hands_motion_started)
+    {
+        if (g_player_hud)
+            g_player_hud->StopStealthKnifeKillMotion();
+        npc->SetScriptControl(false, control_name);
+        npc->movement().enable_movement(movement_was_enabled);
+        if (npc->character_physics_support())
+            npc->character_physics_support()->movement()->SetNonInteractive(false);
+        return false;
+    }
+
+    Fmatrix actor_frame{Fidentity};
+    actor_frame.k = target.approach;
+    actor_frame.j.set(0.f, 1.f, 0.f);
+    actor_frame.i.crossproduct(actor_frame.j, actor_frame.k);
+    actor_frame.c = checked_position;
+    character_physics_support()->ForceTransform(actor_frame);
+
+    m_knife_kills.Played(target.definition);
+    m_knife_kill_act.npc_id = npc->ID();
+    m_knife_kill_act.knife_id = knife->object().ID();
+    m_knife_kill_act.definition = target.definition;
+    m_knife_kill_act.player_frame = actor_frame;
+    m_knife_kill_act.began = Device.dwTimeGlobal;
+    m_knife_kill_act.active = true;
+    m_knife_kill_act.npc_controlled = true;
+    m_knife_kill_act.npc_movement_was_enabled = movement_was_enabled;
+    m_knife_kill_act.npc_released = false;
+
+    StopAnyMove();
+    character_physics_support()->movement()->SetVelocity(Fvector().set(0.f, 0.f, 0.f));
+    return true;
+}
+
+bool CActor::IsKnifeKillActive() const
+{
+    return m_knife_kill_act.active;
+}
+
+void CActor::UpdateKnifeKillCamera()
+{
+    if (!m_knife_kill_act.active || cam_active != eacFirstEye || !m_knife_kill_act.definition)
+        return;
+
+    const KnifeKills::Definition& definition = *m_knife_kill_act.definition;
+    const float elapsed = float(Device.dwTimeGlobal - m_knife_kill_act.began) * 0.001f;
+    const BodyMotion::Span span = definition.motion.At(elapsed / definition.duration);
+    const BodyPose pose = definition.motion.Pose(span);
+    m_knife_kill_act.pose = pose;
+
+    const Fmatrix& frame = m_knife_kill_act.player_frame;
+    Fvector position = frame.c;
+    position.mad(frame.i, pose.eye.place.x);
+    position.mad(frame.j, pose.eye.place.y);
+    position.mad(frame.k, pose.eye.place.z);
+
+    Fvector direction = frame.k * std::cos(pose.eye.turn) + frame.j * std::sin(pose.eye.turn);
+    direction.normalize_safe();
+
+    Fvector right = frame.i;
+    Fvector normal;
+    normal.crossproduct(direction, right);
+    normal.normalize_safe();
+    normal.mul(std::cos(pose.eye.bank));
+    normal.mad(right, -std::sin(pose.eye.bank));
+    normal.normalize_safe();
+
+    cam_FirstEye()->Set(position, direction, normal);
+}
+
+
+void CActor::UpdateKnifeKill()
+{
+    if (!m_knife_kill_act.active)
+        return;
+
+    if (!g_Alive())
+    {
+        CancelKnifeKill();
+        return;
+    }
+
+    CInventoryItem* const current_knife = inventory().ItemFromSlot(KNIFE_SLOT);
+    if (!current_knife || current_knife->object().ID() != m_knife_kill_act.knife_id)
+    {
+        CancelKnifeKill();
+        return;
+    }
+
+    const float elapsed = float(Device.dwTimeGlobal - m_knife_kill_act.began) * 0.001f;
+    CAI_Stalker* npc = smart_cast<CAI_Stalker*>(Level().Objects.net_Find(m_knife_kill_act.npc_id));
+
+    character_physics_support()->movement()->SetVelocity(Fvector().set(0.f, 0.f, 0.f));
+
+    if (npc && npc->g_Alive() && !m_knife_kill_act.npc_released)
+    {
+        npc->movement().clear_path();
+        npc->movement().enable_movement(false);
+        if (npc->character_physics_support())
+            npc->character_physics_support()->movement()->SetVelocity(Fvector().set(0.f, 0.f, 0.f));
+    }
+
+    if (!m_knife_kill_act.npc_released && elapsed >= m_knife_kill_act.definition->lets_go)
+    {
+        if (npc && m_knife_kill_act.npc_controlled)
+        {
+            npc->SetScriptControl(false, shared_str("stealth_knife_kill"));
+            m_knife_kill_act.npc_controlled = false;
+            npc->movement().enable_movement(m_knife_kill_act.npc_movement_was_enabled);
+            if (npc->character_physics_support())
+                npc->character_physics_support()->movement()->SetNonInteractive(false);
+
+            // Use the engine's normal death path. No custom wounds, gore, blood,
+            // particles, overlays or knife-stab effects are created here.
+            if (npc->g_Alive())
+                npc->Die(this);
+        }
+        m_knife_kill_act.npc_released = true;
+    }
+
+    if (elapsed >= m_knife_kill_act.definition->duration)
+    {
+        CancelKnifeKill();
+    }
+}
+
+void CActor::CancelKnifeKill()
+{
+    if (!m_knife_kill_act.active)
+        return;
+
+    CAI_Stalker* npc = smart_cast<CAI_Stalker*>(Level().Objects.net_Find(m_knife_kill_act.npc_id));
+    if (npc && m_knife_kill_act.npc_controlled)
+    {
+        npc->SetScriptControl(false, shared_str("stealth_knife_kill"));
+        npc->movement().enable_movement(m_knife_kill_act.npc_movement_was_enabled);
+        if (npc->character_physics_support())
+            npc->character_physics_support()->movement()->SetNonInteractive(false);
+        m_knife_kill_act.npc_controlled = false;
+    }
+
+    if (g_player_hud)
+        g_player_hud->StopStealthKnifeKillMotion();
+
+    m_knife_kill_act = KnifeKillAct{};
 }

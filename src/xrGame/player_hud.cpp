@@ -2492,6 +2492,47 @@ void player_hud::PlayBlendAnm(LPCSTR name, u8 part, float speed, float power, bo
     m_script_layers.push_back(anm);
 }
 
+bool player_hud::PlayStealthKnifeKillMotion(LPCSTR motion, float duration)
+{
+    if (!motion || !*motion || !m_model || !m_model_2 || duration <= EPS_L)
+        return false;
+
+    IKinematicsAnimated* models[] = {m_model, m_model_2};
+    MotionID ids[2];
+    float speeds[2];
+
+    for (size_t i = 0; i < 2; ++i)
+    {
+        ids[i] = models[i]->ID_Cycle_Safe(motion);
+        if (!ids[i].valid())
+            return false;
+
+        const float clip_seconds = models[i]->get_animation_length(ids[i]);
+        if (clip_seconds <= EPS_L)
+            return false;
+
+        speeds[i] = clip_seconds / duration;
+    }
+
+    for (size_t i = 0; i < 2; ++i)
+    {
+        const CMotionDef* definition = models[i]->LL_GetMotionDef(ids[i]);
+        if (!definition)
+            return false;
+        models[i]->PlayCycle(definition->bone_or_part, ids[i], FALSE, nullptr, nullptr, 0, speeds[i]);
+    }
+
+    return true;
+}
+
+void player_hud::StopStealthKnifeKillMotion()
+{
+    if (m_model)
+        m_model->PlayCycle("hand_idle_doun", FALSE);
+    if (m_model_2)
+        m_model_2->PlayCycle("hand_idle_doun", FALSE);
+}
+
 void player_hud::StopBlendAnm(LPCSTR name, bool bForce)
 {
     StopBlendAnmFade(name, bForce, 0.f);

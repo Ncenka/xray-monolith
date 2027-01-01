@@ -1961,6 +1961,8 @@
     <ClInclude Include="..\WeaponGroza.h" />
     <ClInclude Include="..\WeaponHPSA.h" />
     <ClInclude Include="..\WeaponKnife.h" />
+    <ClInclude Include="..\KnifeKills.h" />
+    <ClInclude Include="..\BodyMotion.h" />
     <ClInclude Include="..\WeaponLR300.h" />
     <ClInclude Include="..\WeaponMagazined.h" />
     <ClInclude Include="..\WeaponMagazinedWGrenade.h" />
@@ -4209,6 +4211,8 @@
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>
     </ClCompile>
     <ClCompile Include="..\WeaponKnife.cpp" />
+    <ClCompile Include="..\KnifeKills.cpp" />
+    <ClCompile Include="..\BodyMotion.cpp" />
     <ClCompile Include="..\WeaponKnife_script.cpp">
       <PrecompiledHeaderFile>pch_script.h</PrecompiledHeaderFile>
       <PrecompiledHeaderOutputFile>$(IntDir)$(ProjectName)_script.pch</PrecompiledHeaderOutputFile>

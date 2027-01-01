@@ -316,11 +316,23 @@ void CWeaponKnife::switch2_Showing()
 
 void CWeaponKnife::FireStart()
 {
+    if (CActor* const actor = smart_cast<CActor*>(H_Parent()))
+    {
+        if (actor->TryBeginKnifeKill(this))
+            return;
+    }
+
     SwitchState(eFire);
 }
 
 void CWeaponKnife::Fire2Start()
 {
+    if (CActor* const actor = smart_cast<CActor*>(H_Parent()))
+    {
+        if (actor->IsKnifeKillActive())
+            return;
+    }
+
     SwitchState(eFire2);
 }
 
