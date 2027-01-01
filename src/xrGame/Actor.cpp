@@ -31,6 +31,7 @@
 #include "../xrEngine/xr_input.h"
 //
 #include "Actor.h"
+#include "WeaponKnife.h"
 #include "ai/stalker/ai_stalker.h"
 #include "ActorAnimation.h"
 #include "actor_anim_defs.h"
@@ -3191,6 +3192,10 @@ bool CActor::FindKnifeKillTarget(KnifeKillTarget& target, float chance)
     if (!m_knife_kills.Enabled() || !g_Alive() || m_holder || !cam_Active() || !cam_FirstEye())
         return false;
 
+    CInventoryItem* const carried_knife = inventory().ItemFromSlot(KNIFE_SLOT);
+    if (!smart_cast<CWeaponKnife*>(carried_knife) || inventory().IsSlotBlocked(carried_knife))
+        return false;
+
     Fvector ahead = cam_Active()->Direction();
     ahead.y = 0.f;
     if (ahead.magnitude() < 0.2f)
@@ -3206,6 +3211,8 @@ bool CActor::FindKnifeKillTarget(KnifeKillTarget& target, float chance)
     {
         CAI_Stalker* const npc = smart_cast<CAI_Stalker*>(object);
         if (!npc || !npc->g_Alive() || !npc->getEnabled() || npc->PPhysicsShell())
+            continue;
+        if (std::abs(npc->Position().y - Position().y) > m_knife_kills.steps)
             continue;
 
         IKinematics* const skeleton = smart_cast<IKinematics*>(npc->Visual());
