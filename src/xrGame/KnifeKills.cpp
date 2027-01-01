@@ -56,6 +56,15 @@ bool is_sorted_by_entry(const xr_vector<KnifeKills::Blow>& blows)
 }
 } // namespace
 
+KnifeKills::Side KnifeKills::SideOf(const Fvector& ahead, const Fvector& way)
+{
+    const float along = ahead.dotproduct(way);
+    const float across = ahead.z * way.x - ahead.x * way.z;
+    if (std::abs(along) >= std::abs(across))
+        return along > 0.f ? Side::Behind : Side::Front;
+    return across > 0.f ? Side::Left : Side::Right;
+}
+
 bool KnifeKills::LoadDefinition(const CInifile& settings, pcstr section, Definition& definition) const
 {
     if (!settings.section_exist(section) ||
