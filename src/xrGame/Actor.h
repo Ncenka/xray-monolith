@@ -36,6 +36,7 @@ class CGameTaskRegistryWrapper;
 class CGameNewsRegistryWrapper;
 class CCharacterPhysicsSupport;
 class CActorCameraManager;
+class CAI_Stalker;
 // refs
 class ENGINE_API CCameraBase;
 class ENGINE_API CBoneInstance;
@@ -159,8 +160,18 @@ public:
 public:
     virtual void Load(LPCSTR section);
 
+    struct KnifeKillTarget
+    {
+        CAI_Stalker* npc = nullptr;
+        const KnifeKills::Definition* definition = nullptr;
+        Fvector approach;
+        KnifeKills::Side side = KnifeKills::Side::Behind;
+        KnifeKills::Man posture = KnifeKills::Man::Calm;
+    };
+
     KnifeKills& knife_kills() { return m_knife_kills; }
     const KnifeKills& knife_kills() const { return m_knife_kills; }
+    bool FindKnifeKillTarget(KnifeKillTarget& target, float chance);
     virtual void RenderCamAttached(IDSGraphManager* DM);
 
     virtual void shedule_Update(u32 T);
