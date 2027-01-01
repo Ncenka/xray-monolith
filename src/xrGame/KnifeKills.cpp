@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "KnifeKills.h"
+#include "../xrCore/xr_ini.h"
 
 #include <cstdlib>
 
@@ -67,7 +68,7 @@ KnifeKills::Side KnifeKills::SideOf(const Fvector& ahead, const Fvector& way)
 
 bool KnifeKills::LoadDefinition(const CInifile& settings, pcstr section, Definition& definition) const
 {
-    if (!settings.section_exist(section) ||
+    if (!settings.section_exist(section) || !definition.motion.Load(settings, section) ||
         !settings.line_exist(section, "side") ||
         !settings.line_exist(section, "man") ||
         !settings.line_exist(section, "distance") ||
@@ -121,13 +122,7 @@ bool KnifeKills::LoadDefinition(const CInifile& settings, pcstr section, Definit
 
     definition.distance = settings.r_float(section, "distance");
     definition.lets_go = settings.r_float(section, "lets_go");
-    definition.duration = definition.lets_go;
-    if (settings.line_exist(section, "moments"))
-    {
-        const xr_vector<float> moments = read_float_list(settings.r_string(section, "moments"));
-        if (!moments.empty())
-            definition.duration = moments.back();
-    }
+    definition.duration = definition.motion.Seconds();
 
     if (!definition.men || definition.distance <= 0.f || definition.lets_go <= 0.f ||
         definition.duration < definition.lets_go || !is_sorted_by_entry(definition.blows))
