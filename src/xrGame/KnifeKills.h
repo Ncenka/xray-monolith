@@ -23,6 +23,7 @@ public:
     {
         shared_str name;
         shared_str player_motion;
+        shared_str hands_clip;
         shared_str npc_motion;
         Side side = Side::Behind;
         u8 men = 0;
