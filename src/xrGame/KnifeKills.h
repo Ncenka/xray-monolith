@@ -56,6 +56,8 @@ public:
     float comes_in = 0.f;
     float low_neck = 0.f;
     float lying_neck = 0.f;
+    float power = 0.f;
+    float impulse = 0.f;
 
 private:
     bool LoadDefinition(const CInifile& settings, pcstr section, Definition& definition) const;
