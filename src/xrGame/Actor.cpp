@@ -3277,6 +3277,14 @@ bool CActor::FindKnifeKillTarget(KnifeKillTarget& target, float chance)
             !animated->ID_Cycle_Safe(choices.front()->npc_motion).valid())
             continue;
 
+        constexpr pcstr hands_motions = "anomaly_weapons\\hud_hands_animation\\knife_kills.omf";
+        if (!g_player_hud || !g_player_hud->m_model || !g_player_hud->m_model_2 ||
+            !g_player_hud->m_model->LoadMotionFile(hands_motions) ||
+            !g_player_hud->m_model_2->LoadMotionFile(hands_motions) ||
+            !g_player_hud->m_model->ID_Cycle_Safe(choices.front()->hands_clip).valid() ||
+            !g_player_hud->m_model_2->ID_Cycle_Safe(choices.front()->hands_clip).valid())
+            continue;
+
         nearest = distance + angle;
         target.npc = npc;
         target.definition = choices.front();
