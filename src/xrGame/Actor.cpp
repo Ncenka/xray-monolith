@@ -1165,6 +1165,7 @@ void CActor::UpdateCL()
 
     inherited::UpdateCL();
     m_pPhysics_support->in_UpdateCL();
+    UpdateKnifeKill();
 
     pickup_result_t pickup_result = {true, false};
     if (g_Alive())
