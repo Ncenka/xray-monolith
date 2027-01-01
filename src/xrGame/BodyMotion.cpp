@@ -26,7 +26,7 @@ constexpr RowInfo rows[]{{"travel", 0.f, true}, {"rise", 0.f, false}, {"stage", 
     {"left_foot_turn", 0.f, false}, {"right_foot_height", 0.f, true}, {"right_foot_way", 0.f, true}, {"right_foot_aside", 0.11f, false},
     {"right_foot_turn", 0.f, false}, {"left_hand_aside", 0.f, false}, {"left_hand_height", 0.f, false}, {"left_hand_way", 0.f, false},
     {"right_hand_aside", 0.f, false}, {"right_hand_height", 0.f, false}, {"right_hand_way", 0.f, false}};
-static_assert(std::size(rows) == BodyMotion::Rows);
+static_assert(sizeof(rows) / sizeof(rows[0]) == BodyMotion::Rows);
 
 bool read_keys(const CInifile& settings, pcstr section, pcstr row, xr_vector<float>& values)
 {
@@ -91,12 +91,20 @@ bool BodyMotion::Load(const CInifile& settings, pcstr section)
     m_moments.clear();
     xr_vector<float> moments;
     if (!settings.section_exist(section) || !settings.line_exist(section, "moments") ||
-        !read_keys(settings, section, "moments", moments) || moments.size() < 2 || !fis_zero(moments.front()) ||
-        std::ranges::adjacent_find(moments, std::greater_equal{}) != moments.end())
+        !read_keys(settings, section, "moments", moments) || moments.size() < 2 || !fis_zero(moments.front()))
     {
         Msg("! [%s] has no moments of a motion, or they do not go on from 0", section);
         return false;
     }
+    for (size_t i = 1; i < moments.size(); ++i)
+    {
+        if (moments[i] <= moments[i - 1])
+        {
+            Msg("! [%s] motion moments must be strictly increasing", section);
+            return false;
+        }
+    }
+
     for (size_t row = 0; row < Rows; ++row)
     {
         Curve& curve = m_rows[row];
