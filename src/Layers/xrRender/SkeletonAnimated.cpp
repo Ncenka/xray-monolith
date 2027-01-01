@@ -1123,6 +1123,82 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
     IBlend_Startup();
 }
 
+bool CKinematicsAnimated::LoadMotionFile(LPCSTR path)
+{
+    if (!path || !*path || !bones || !bones->size() || m_Motions.size() >= MAX_ANIM_SLOT)
+        return false;
+
+    string_path name;
+    xr_strcpy(name, path);
+    if (!strext(name))
+        xr_strcat(name, ".omf");
+    strlwr(name);
+
+    for (const SMotionsSlot& slot : m_Motions)
+    {
+        if (slot.motions.id() == name)
+            return true;
+    }
+
+    string_path full_path;
+    if (!FS.exist(full_path, "$level$", name) && !FS.exist(full_path, "$game_meshes$", name))
+    {
+        Msg("! [kinematics] additional motion file not found: %s", name);
+        return false;
+    }
+
+    IReader* data = FS.r_open(full_path);
+    if (!data)
+        return false;
+
+    // motions_value::load() expects the OMF to describe the same bone set as the
+    // receiving skeleton. Check it first so an incompatible file cannot assert
+    // or leave a half-created motion slot.
+    IReader* bone_names = data->open_chunk(OGF_S_BONE_NAMES);
+    bool compatible = bone_names != nullptr;
+    if (compatible)
+    {
+        const u32 count = bone_names->r_u32();
+        compatible = count == bones->size();
+        for (u32 i = 0; i < count; ++i)
+        {
+            string256 bone_name, parent_name;
+            bone_names->r_stringZ(bone_name, sizeof(bone_name));
+            bone_names->r_stringZ(parent_name, sizeof(parent_name));
+            bone_names->advance(sizeof(Fobb));
+
+            strlwr(bone_name);
+            if (LL_BoneID(bone_name) == BI_NONE)
+                compatible = false;
+        }
+        bone_names->close();
+    }
+
+    if (!compatible)
+    {
+        Msg("! [kinematics] motion file '%s' is not compatible with skeleton '%s'", name, getDebugName().c_str());
+        FS.r_close(data);
+        return false;
+    }
+
+    SMotionsSlot slot;
+    const bool loaded = slot.motions.create(name, data, bones);
+    FS.r_close(data);
+    if (!loaded)
+    {
+        Msg("! [kinematics] failed to load additional motion file: %s", name);
+        return false;
+    }
+
+    slot.bone_motions.resize(bones->size());
+    for (u32 i = 0; i < bones->size(); ++i)
+        slot.bone_motions[i] = slot.motions.bone_motions((*bones)[i]->name);
+
+    m_Motions.push_back(std::move(slot));
+    BuildCycleIndex();
+    return true;
+}
+
 void CKinematicsAnimated::LL_BuldBoneMatrixDequatize(const CBoneData* bd, u8 channel_mask, SKeyTable& keys)
 {
     u16 SelfID = bd->GetSelfID();
