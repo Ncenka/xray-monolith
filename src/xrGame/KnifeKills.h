@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../xrCore/xrCore.h"
+#include "BodyMotion.h"
 
 class CInifile;
 
@@ -29,6 +30,7 @@ public:
         float lets_go = 0.f;
         float duration = 0.f;
         xr_vector<Blow> blows;
+        BodyMotion motion;
 
         bool Fits(Side from, Man how) const
         {
