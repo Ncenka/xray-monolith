@@ -2498,10 +2498,10 @@ bool player_hud::PlayStealthKnifeKillMotion(LPCSTR motion, float duration)
         return false;
 
     IKinematicsAnimated* models[] = {m_model, m_model_2};
-    MotionID ids[std::size(models)];
-    float speeds[std::size(models)];
+    MotionID ids[2];
+    float speeds[2];
 
-    for (size_t i = 0; i < std::size(models); ++i)
+    for (size_t i = 0; i < 2; ++i)
     {
         ids[i] = models[i]->ID_Cycle_Safe(motion);
         if (!ids[i].valid())
