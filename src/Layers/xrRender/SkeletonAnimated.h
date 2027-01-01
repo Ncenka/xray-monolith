@@ -250,6 +250,7 @@ public:
     // General "Visual" stuff
     virtual void Copy(dxRender_Visual* pFrom);
     virtual void Load(const char* N, IReader* data, u32 dwFlags);
+    virtual bool LoadMotionFile(LPCSTR path) override;
     virtual void Release();
     virtual void Spawn();
     virtual IKinematicsAnimated* dcast_PKinematicsAnimated()
