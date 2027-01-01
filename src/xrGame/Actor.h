@@ -166,6 +166,7 @@ public:
         CAI_Stalker* npc = nullptr;
         const KnifeKills::Definition* definition = nullptr;
         Fvector approach;
+        Fvector player_start;
         KnifeKills::Side side = KnifeKills::Side::Behind;
         KnifeKills::Man posture = KnifeKills::Man::Calm;
     };
