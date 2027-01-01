@@ -16,6 +16,7 @@ IC CScriptAnimationAction::CScriptAnimationAction()
     m_tAnimAction = MonsterSpace::eAA_NoAction;
     m_bCompleted = true;
     m_use_animation_movement_controller = false;
+    m_fSpeed = 1.f;
 }
 
 IC CScriptAnimationAction::
@@ -49,6 +50,7 @@ IC void CScriptAnimationAction::SetAnimation(LPCSTR caAnimationToPlay)
     m_tGoalType = eGoalTypeAnimation;
     m_bCompleted = false;
     m_use_animation_movement_controller = false;
+    m_fSpeed = 1.f;
 }
 
 IC void CScriptAnimationAction::SetMentalState(MonsterSpace::EMentalState tMentalState)
@@ -57,6 +59,7 @@ IC void CScriptAnimationAction::SetMentalState(MonsterSpace::EMentalState tMenta
     m_tGoalType = eGoalTypeMental;
     m_bCompleted = true;
     m_use_animation_movement_controller = false;
+    m_fSpeed = 1.f;
 }
 
 IC void CScriptAnimationAction::initialize()
