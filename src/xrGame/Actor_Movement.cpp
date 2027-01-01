@@ -647,6 +647,9 @@ bool CActor::CanSprint()
 
 bool CActor::CanJump()
 {
+    if (IsKnifeKillActive())
+        return false;
+
     bool can_Jump =
         !conditions().IsCantSprint() && !character_physics_support()->movement()->PHCapture() && ((mstate_real & mcJump) == 0) && (m_fJumpTime <= 0.f) && !m_bJumpKeyPressed && !IsZoomAimingMode();
 
@@ -655,6 +658,9 @@ bool CActor::CanJump()
 
 bool CActor::CanMove()
 {
+    if (IsKnifeKillActive())
+        return false;
+
     if (conditions().IsCantWalk())
     {
         if (mstate_wishful & mcAnyMove)
