@@ -3352,6 +3352,7 @@ bool CActor::TryBeginKnifeKill(CWeaponKnife* knife)
     if (!npc->GetScriptControl())
         return false;
 
+    npc->inventory().Action(kWPN_FIRE, CMD_STOP);
     npc->movement().clear_path();
     npc->movement().enable_movement(false);
     if (npc->character_physics_support())
@@ -3364,8 +3365,6 @@ bool CActor::TryBeginKnifeKill(CWeaponKnife* knife)
     if (!character_physics_support()->movement()->TryPosition(checked_position) ||
         checked_position.distance_to(target.player_start) > 0.25f)
     {
-        if (npc->character_physics_support())
-            npc->character_physics_support()->movement()->SetNonInteractive(false);
         npc->SetScriptControl(false, control_name);
         npc->movement().enable_movement(movement_was_enabled);
         if (npc->character_physics_support())
@@ -3410,6 +3409,7 @@ bool CActor::TryBeginKnifeKill(CWeaponKnife* knife)
 
     m_knife_kills.Played(target.definition);
     m_knife_kill_act.npc_id = npc->ID();
+    m_knife_kill_act.knife_id = knife->object().ID();
     m_knife_kill_act.definition = target.definition;
     m_knife_kill_act.player_frame = actor_frame;
     m_knife_kill_act.began = Device.dwTimeGlobal;
@@ -3465,6 +3465,13 @@ void CActor::UpdateKnifeKill()
         return;
 
     if (!g_Alive())
+    {
+        CancelKnifeKill();
+        return;
+    }
+
+    CInventoryItem* const current_knife = inventory().ItemFromSlot(KNIFE_SLOT);
+    if (!current_knife || current_knife->object().ID() != m_knife_kill_act.knife_id)
     {
         CancelKnifeKill();
         return;
