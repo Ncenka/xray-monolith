@@ -39,10 +39,28 @@ static const float r_head_factor = 0.2f;
 CBlend* PlayMotionByParts(IKinematicsAnimated* sa, MotionID motion_ID, BOOL bMixIn, PlayCallback Callback,
                           LPVOID CallbackParam);
 
+namespace
+{
+void apply_knife_pose(CBoneInstance* bone, const BodyPose::Part& part)
+{
+    Fmatrix spin;
+    const Fvector position = bone->mTransform.c;
+    spin.setXYZ(-part.turn, part.yaw, part.bank);
+    bone->mTransform.mulA_43(spin);
+    bone->mTransform.c = position;
+}
+} // namespace
+
 void CActor::Spin0Callback(CBoneInstance* B)
 {
     CActor* A = static_cast<CActor*>(B->callback_param());
     VERIFY(A);
+
+    if (A->m_knife_kill_act.active)
+    {
+        apply_knife_pose(B, A->m_knife_kill_act.pose.hips);
+        return;
+    }
 
     Fmatrix spin;
     float bone_yaw = angle_normalize_signed(A->r_torso.yaw - A->r_model_yaw - A->r_model_yaw_delta) * y_spin0_factor;
@@ -59,6 +77,15 @@ void CActor::Spin1Callback(CBoneInstance* B)
     CActor* A = static_cast<CActor*>(B->callback_param());
     VERIFY(A);
 
+    if (A->m_knife_kill_act.active)
+    {
+        BodyPose::Part part;
+        part.turn = A->m_knife_kill_act.pose.curl * 0.5f;
+        part.yaw = A->m_knife_kill_act.pose.twist * 0.5f;
+        apply_knife_pose(B, part);
+        return;
+    }
+
     Fmatrix spin;
     float bone_yaw = angle_normalize_signed(A->r_torso.yaw - A->r_model_yaw - A->r_model_yaw_delta) * y_spin1_factor;
     float bone_pitch = angle_normalize_signed(A->r_torso.pitch) * p_spin1_factor;
@@ -73,6 +100,16 @@ void CActor::ShoulderCallback(CBoneInstance* B)
 {
     CActor* A = static_cast<CActor*>(B->callback_param());
     VERIFY(A);
+    if (A->m_knife_kill_act.active)
+    {
+        BodyPose::Part part;
+        part.turn = A->m_knife_kill_act.pose.curl * 0.5f;
+        part.yaw = A->m_knife_kill_act.pose.twist * 0.5f;
+        part.bank = A->m_knife_kill_act.pose.hips.bank * 0.25f;
+        apply_knife_pose(B, part);
+        return;
+    }
+
     Fmatrix spin;
     float bone_yaw = angle_normalize_signed(A->r_torso.yaw - A->r_model_yaw - A->r_model_yaw_delta) * y_shoulder_factor;
     float bone_pitch = angle_normalize_signed(A->r_torso.pitch) * p_shoulder_factor;
@@ -89,6 +126,15 @@ void CActor::HeadCallback(CBoneInstance* B)
 {
     CActor* A = static_cast<CActor*>(B->callback_param());
     VERIFY(A);
+    if (A->m_knife_kill_act.active)
+    {
+        BodyPose::Part part;
+        part.turn = A->m_knife_kill_act.pose.nod;
+        part.bank = A->m_knife_kill_act.pose.eye.bank * 0.25f;
+        apply_knife_pose(B, part);
+        return;
+    }
+
     Fmatrix spin;
     float bone_yaw;
 
