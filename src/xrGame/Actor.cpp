@@ -33,6 +33,7 @@
 #include "Actor.h"
 #include "WeaponKnife.h"
 #include "ai/stalker/ai_stalker.h"
+#include "script_entity_action.h"
 #include "ActorAnimation.h"
 #include "actor_anim_defs.h"
 #include "HudItem.h"
@@ -3190,35 +3191,6 @@ void CActor::removeFPCam()
 }
 
 
-namespace
-{
-bool play_knife_kill_motion(IKinematicsAnimated& model, pcstr name, float duration)
-{
-    if (!name || !*name || duration <= EPS_L)
-        return false;
-
-    const MotionID motion = model.ID_Cycle_Safe(name);
-    if (!motion.valid())
-        return false;
-
-    const float clip_seconds = model.get_animation_length(motion);
-    if (clip_seconds <= EPS_L)
-        return false;
-
-    CMotionDef* const definition = model.LL_GetMotionDef(motion);
-    if (!definition)
-        return false;
-
-    const float speed = clip_seconds / duration;
-    bool played = false;
-    const u16 part_count = model.partitions().count();
-    for (u16 part = 0; part < part_count; ++part)
-        played = model.PlayCycle(part, motion, FALSE, nullptr, nullptr, 0, speed) != nullptr || played;
-
-    return played;
-}
-} // namespace
-
 bool CActor::FindKnifeKillTarget(KnifeKillTarget& target, float chance)
 {
     target = {};
@@ -3401,18 +3373,30 @@ bool CActor::TryBeginKnifeKill(CWeaponKnife* knife)
     }
 
     IKinematicsAnimated* const npc_model = smart_cast<IKinematicsAnimated*>(npc->Visual());
-    const bool npc_motion_started =
-        npc_model && play_knife_kill_motion(*npc_model, target.definition->npc_motion, target.definition->duration);
+    const bool npc_motion_ready = npc_model && npc_model->ID_Cycle_Safe(target.definition->npc_motion).valid();
+
+    // Use the engine's script-animation path so CAI_Stalker::UpdateCL does not
+    // replace the paired clip with its ordinary locomotion animation.
+    if (npc_motion_ready)
+    {
+        CScriptEntityAction action;
+        CScriptAnimationAction animation(target.definition->npc_motion.c_str());
+        action.SetAction(animation);
+        npc->AddAction(&action);
+    }
+
     const bool hands_motion_started =
         g_player_hud && g_player_hud->PlayStealthKnifeKillMotion(target.definition->hands_clip,
                                                                  target.definition->duration);
 
-    if (!npc_motion_started || !hands_motion_started)
+    if (!npc_motion_ready || !hands_motion_started)
     {
         if (g_player_hud)
             g_player_hud->StopStealthKnifeKillMotion();
         npc->SetScriptControl(false, control_name);
         npc->movement().enable_movement(movement_was_enabled);
+        if (npc->character_physics_support())
+            npc->character_physics_support()->movement()->SetNonInteractive(false);
         return false;
     }
 
