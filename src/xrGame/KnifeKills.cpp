@@ -97,6 +97,12 @@ bool KnifeKills::LoadDefinition(const CInifile& settings, pcstr section, Definit
         suffix += 6;
     strconcat(sizeof(motion_name), motion_name, "anm_", suffix);
     definition.player_motion = motion_name;
+    if (!hands || !settings.section_exist(hands) || !settings.line_exist(hands, motion_name))
+    {
+        Msg("! [knife] sequence '%s' has no hands motion alias '%s'", section, motion_name);
+        return false;
+    }
+    definition.hands_clip = settings.r_string(hands, motion_name);
 
     const pcstr men = settings.r_string(section, "man");
     string128 man;
