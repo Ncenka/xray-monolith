@@ -3437,6 +3437,7 @@ void CActor::UpdateKnifeKillCamera()
     const float elapsed = float(Device.dwTimeGlobal - m_knife_kill_act.began) * 0.001f;
     const BodyMotion::Span span = definition.motion.At(elapsed / definition.duration);
     const BodyPose pose = definition.motion.Pose(span);
+    m_knife_kill_act.pose = pose;
 
     const Fmatrix& frame = m_knife_kill_act.player_frame;
     Fvector position = frame.c;
