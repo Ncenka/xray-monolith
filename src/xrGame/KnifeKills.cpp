@@ -14,7 +14,7 @@ constexpr pcstr man_names[] = {"calm", "alert", "low"};
 
 int side_index(pcstr name)
 {
-    for (u32 i = 0; i < std::size(side_names); ++i)
+    for (u32 i = 0; i < sizeof(side_names) / sizeof(side_names[0]); ++i)
         if (xr_strcmp(side_names[i], name) == 0)
             return int(i);
     return -1;
@@ -22,7 +22,7 @@ int side_index(pcstr name)
 
 int man_index(pcstr name)
 {
-    for (u32 i = 0; i < std::size(man_names); ++i)
+    for (u32 i = 0; i < sizeof(man_names) / sizeof(man_names[0]); ++i)
         if (xr_strcmp(man_names[i], name) == 0)
             return int(i);
     return -1;
