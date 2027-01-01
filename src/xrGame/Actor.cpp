@@ -1183,6 +1183,7 @@ void CActor::UpdateCL()
     {
         PROF_EVENT("Actor: camera update", PROF_CAT(GameLogic));
         cam_Update(float(Device.dwTimeDelta) / 1000.0f, currentFOV());
+        UpdateKnifeKillCamera();
     }
 
 #ifndef DEDICATED_SERVER
@@ -3410,6 +3411,7 @@ bool CActor::TryBeginKnifeKill(CWeaponKnife* knife)
     m_knife_kills.Played(target.definition);
     m_knife_kill_act.npc_id = npc->ID();
     m_knife_kill_act.definition = target.definition;
+    m_knife_kill_act.player_frame = actor_frame;
     m_knife_kill_act.began = Device.dwTimeGlobal;
     m_knife_kill_act.active = true;
     m_knife_kill_act.npc_controlled = true;
@@ -3425,6 +3427,37 @@ bool CActor::IsKnifeKillActive() const
 {
     return m_knife_kill_act.active;
 }
+
+void CActor::UpdateKnifeKillCamera()
+{
+    if (!m_knife_kill_act.active || cam_active != eacFirstEye || !m_knife_kill_act.definition)
+        return;
+
+    const KnifeKills::Definition& definition = *m_knife_kill_act.definition;
+    const float elapsed = float(Device.dwTimeGlobal - m_knife_kill_act.began) * 0.001f;
+    const BodyMotion::Span span = definition.motion.At(elapsed / definition.duration);
+    const BodyPose pose = definition.motion.Pose(span);
+
+    const Fmatrix& frame = m_knife_kill_act.player_frame;
+    Fvector position = frame.c;
+    position.mad(frame.i, pose.eye.place.x);
+    position.mad(frame.j, pose.eye.place.y);
+    position.mad(frame.k, pose.eye.place.z);
+
+    Fvector direction = frame.k * std::cos(pose.eye.turn) + frame.j * std::sin(pose.eye.turn);
+    direction.normalize_safe();
+
+    Fvector right = frame.i;
+    Fvector normal;
+    normal.crossproduct(direction, right);
+    normal.normalize_safe();
+    normal.mul(std::cos(pose.eye.bank));
+    normal.mad(right, -std::sin(pose.eye.bank));
+    normal.normalize_safe();
+
+    cam_FirstEye()->Set(position, direction, normal);
+}
+
 
 void CActor::UpdateKnifeKill()
 {
