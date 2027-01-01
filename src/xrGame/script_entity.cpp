@@ -685,7 +685,8 @@ bool CScriptEntity::bfScriptAnimation()
                 continue;
             }
 
-            blend = skeleton_animated->LL_PlayCycle(i, animation, TRUE, ScriptCallBack, this);
+            blend = skeleton_animated->LL_PlayCycle(i, animation, TRUE, 0.f, 0.f,
+                GetCurrentAction()->m_tAnimationAction.m_fSpeed, FALSE, ScriptCallBack, this);
             if (!blend)
                 continue;
             result = blend;
