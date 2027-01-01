@@ -984,6 +984,7 @@ private:
         u16 knife_id = u16(-1);
         const KnifeKills::Definition* definition = nullptr;
         Fmatrix player_frame{Fidentity};
+        BodyPose pose{};
         u32 began = 0;
         bool active = false;
         bool npc_controlled = false;
