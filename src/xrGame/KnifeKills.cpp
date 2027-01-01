@@ -3,6 +3,7 @@
 #include "KnifeKills.h"
 #include "../xrCore/xr_ini.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 namespace
