@@ -5,6 +5,8 @@
 #include "BodyMotion.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <cstring>
 #include "../xrCore/xr_ini.h"
 
 namespace
