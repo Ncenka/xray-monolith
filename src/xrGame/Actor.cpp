@@ -553,6 +553,9 @@ struct playing_pred
 
 void CActor::Hit(SHit* pHDS)
 {
+    if (IsKnifeKillActive())
+        CancelKnifeKill();
+
     bool b_initiated = pHDS->aim_bullet; // physics strike by poltergeist
 
     pHDS->aim_bullet = false;
