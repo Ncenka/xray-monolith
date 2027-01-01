@@ -5796,6 +5796,9 @@
     <ClInclude Include="..\WeaponKnife.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Knife</Filter>
     </ClInclude>
+    <ClInclude Include="..\KnifeKills.h">
+      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Knife</Filter>
+    </ClInclude>
     <ClInclude Include="..\WeaponGroza.h">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Groza</Filter>
     </ClInclude>
@@ -9366,6 +9369,9 @@
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Weapon Vintorez</Filter>
     </ClCompile>
     <ClCompile Include="..\WeaponKnife.cpp">
+      <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Knife</Filter>
+    </ClCompile>
+    <ClCompile Include="..\KnifeKills.cpp">
       <Filter>Core\Client\Objects\items &amp; weapons\Weapons\Various weapons\Knife</Filter>
     </ClCompile>
     <ClCompile Include="..\WeaponKnife_script.cpp">
