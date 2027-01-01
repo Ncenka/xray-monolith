@@ -678,17 +678,12 @@ bool CScriptEntity::bfScriptAnimation()
         CBlend* result = 0;
         for (u16 i = 0; i < MAX_PARTS; ++i)
         {
-            CBlend* blend = 0;
-            if (result)
-            {
-                skeleton_animated->LL_PlayCycle(i, animation, TRUE, 0, 0);
+            CBlend* blend = skeleton_animated->LL_PlayCycle(
+                i, animation, TRUE, 0.f, 0.f, GetCurrentAction()->m_tAnimationAction.m_fSpeed, FALSE,
+                result ? nullptr : ScriptCallBack, result ? nullptr : this);
+            if (!blend || result)
                 continue;
-            }
 
-            blend = skeleton_animated->LL_PlayCycle(i, animation, TRUE, 0.f, 0.f,
-                GetCurrentAction()->m_tAnimationAction.m_fSpeed, FALSE, ScriptCallBack, this);
-            if (!blend)
-                continue;
             result = blend;
             CMotionDef* MD = skeleton_animated->LL_GetMotionDef(animation);
             VERIFY(MD);
