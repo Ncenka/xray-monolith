@@ -177,6 +177,7 @@ public:
     bool TryBeginKnifeKill(CWeaponKnife* knife);
     bool IsKnifeKillActive() const;
     void UpdateKnifeKill();
+    void UpdateKnifeKillCamera();
     void CancelKnifeKill();
     virtual void RenderCamAttached(IDSGraphManager* DM);
 
@@ -981,6 +982,7 @@ private:
     {
         u16 npc_id = u16(-1);
         const KnifeKills::Definition* definition = nullptr;
+        Fmatrix player_frame = Fidentity;
         u32 began = 0;
         bool active = false;
         bool npc_controlled = false;
