@@ -531,6 +531,8 @@ public:
     void create_script_anim_item_model(LPCSTR section);
     void delete_script_anim_item_model();
     void PlayBlendAnm(LPCSTR name, u8 part = 0, float speed = 1.f, float power = 1.f, bool bLooped = true, bool no_restart = false, LPCSTR pivot_bone = nullptr);
+    bool PlayStealthKnifeKillMotion(LPCSTR motion, float duration);
+    void StopStealthKnifeKillMotion();
     void StopBlendAnm(LPCSTR name, bool bForce = false);
     void StopAllBlendAnms(bool bForce);
     float SetBlendAnmTime(LPCSTR name, float time);
