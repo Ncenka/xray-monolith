@@ -31,6 +31,7 @@
 #include "../xrEngine/xr_input.h"
 //
 #include "Actor.h"
+#include "ai/stalker/ai_stalker.h"
 #include "ActorAnimation.h"
 #include "actor_anim_defs.h"
 #include "HudItem.h"
@@ -3181,4 +3182,96 @@ void CActor::removeFPCam()
         Cameras().RemoveCamEffector(m_FPCam);
         m_FPCam = NULL;
     }
+}
+
+
+bool CActor::FindKnifeKillTarget(KnifeKillTarget& target, float chance)
+{
+    target = {};
+    if (!m_knife_kills.Enabled() || !g_Alive() || m_holder || !cam_Active() || !cam_FirstEye())
+        return false;
+
+    Fvector ahead = cam_Active()->Direction();
+    ahead.y = 0.f;
+    if (ahead.magnitude() < 0.2f)
+        return false;
+    ahead.normalize();
+
+    const Fvector eye = cam_FirstEye()->Position();
+    xr_vector<CObject*> around;
+    Level().ObjectSpace.GetNearest(around, Position(), m_knife_kills.reach + 1.f, this);
+
+    float nearest = flt_max;
+    for (CObject* object : around)
+    {
+        CAI_Stalker* const npc = smart_cast<CAI_Stalker*>(object);
+        if (!npc || !npc->g_Alive() || !npc->getEnabled() || npc->PPhysicsShell())
+            continue;
+
+        IKinematics* const skeleton = smart_cast<IKinematics*>(npc->Visual());
+        if (!skeleton)
+            continue;
+
+        const u16 neck = skeleton->LL_BoneID("bip01_neck");
+        if (neck == BI_NONE)
+            continue;
+
+        Fvector throat;
+        npc->XFORM().transform_tiny(throat, skeleton->LL_GetTransform(neck).c);
+        const float neck_height = throat.y - npc->Position().y;
+        if (neck_height < m_knife_kills.lying_neck)
+            continue;
+
+        const KnifeKills::Man posture = neck_height < m_knife_kills.low_neck
+            ? KnifeKills::Man::Low
+            : KnifeKills::Man::Calm;
+        const bool alert = npc->movement().mental_state() == eMentalStateDanger;
+        const KnifeKills::Man state = posture == KnifeKills::Man::Low
+            ? posture
+            : alert ? KnifeKills::Man::Alert : KnifeKills::Man::Calm;
+
+        Fvector way = npc->Position();
+        way.y = Position().y;
+        way.sub(Position());
+        const float distance = way.magnitude();
+        if (distance > m_knife_kills.reach || distance < EPS_L)
+            continue;
+        way.div(distance);
+
+        const float angle = std::acos(clampr(way.dotproduct(ahead), -1.f, 1.f));
+        if (angle > m_knife_kills.aside || distance + angle >= nearest)
+            continue;
+
+        Fvector to_throat;
+        to_throat.sub(throat, eye);
+        const float sight_distance = to_throat.magnitude();
+        if (sight_distance < EPS_L)
+            continue;
+
+        collide::rq_result obstruction;
+        if (Level().ObjectSpace.RayPick(eye, to_throat.div(sight_distance), sight_distance,
+                collide::rqtBoth, obstruction, this) &&
+            obstruction.O != object && (!obstruction.O || obstruction.O->H_Root() != object))
+            continue;
+
+        Fvector faces = npc->XFORM().k;
+        faces.y = 0.f;
+        if (faces.magnitude() < EPS_L)
+            continue;
+        faces.normalize();
+
+        const KnifeKills::Side side = KnifeKills::SideOf(faces, way);
+        const xr_vector<const KnifeKills::Definition*> choices = m_knife_kills.Choose(side, state, chance);
+        if (choices.empty())
+            continue;
+
+        nearest = distance + angle;
+        target.npc = npc;
+        target.definition = choices.front();
+        target.approach = way;
+        target.side = side;
+        target.posture = state;
+    }
+
+    return target.npc && target.definition;
 }
