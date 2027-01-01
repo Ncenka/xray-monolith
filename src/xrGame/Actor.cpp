@@ -260,6 +260,7 @@ CActor::CActor() : CEntityAlive(), current_ik_cam_shift(0)
 
 CActor::~CActor()
 {
+    CancelKnifeKill();
     m_legs_controller.destroy();
     xr_delete(m_location_manager);
     xr_delete(m_memory);
@@ -294,6 +295,7 @@ CActor::~CActor()
 
 void CActor::reinit()
 {
+    CancelKnifeKill();
     character_physics_support()->movement()->CreateCharacter();
     character_physics_support()->movement()->SetPhysicsRefObject(this);
     CEntityAlive::reinit();
@@ -863,6 +865,7 @@ extern BOOL firstPersonDeath;
 
 void CActor::Die(CObject* who)
 {
+    CancelKnifeKill();
 #ifdef HOLDERCUSTOM_NEW
     use_HolderEx(NULL, true);
 #endif
