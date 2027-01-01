@@ -355,6 +355,7 @@ void set_box_y_offset(LPCSTR section, CPHMovementControl& mc, u32 box_num, float
 void CActor::Load(LPCSTR section)
 {
     inherited::Load(section);
+    m_knife_kills.Load(*pSettings);
     material().Load(section);
     CInventoryOwner::Load(section);
     m_location_manager->Load(section);
