@@ -981,6 +981,7 @@ private:
     struct KnifeKillAct
     {
         u16 npc_id = u16(-1);
+        u16 knife_id = u16(-1);
         const KnifeKills::Definition* definition = nullptr;
         Fmatrix player_frame = Fidentity;
         u32 began = 0;
