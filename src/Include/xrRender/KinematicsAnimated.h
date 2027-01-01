@@ -92,6 +92,7 @@ public:
     //	virtual CBlendInstance&				LL_GetBlendInstance	(u16 bone_id) = 0;
 
     // Main functionality
+    virtual bool LoadMotionFile(LPCSTR path) = 0;                                  // Add a compatible OMF slot at runtime
     virtual void UpdateTracks() = 0;                                             // Update motions
     virtual void LL_UpdateTracks(float dt, bool b_force, bool leave_blends) = 0; // Update motions
     //void						DestroyCycle	(CBlend &B);
