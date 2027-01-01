@@ -20,6 +20,7 @@
 #include "script_export_space.h"
 
 #include "player_hud_legs.h"
+#include "KnifeKills.h"
 
 #ifdef STATIONARYMGUN_NEW
 #include "WeaponStatMgun.h"
@@ -157,6 +158,9 @@ public:
 
 public:
     virtual void Load(LPCSTR section);
+
+    KnifeKills& knife_kills() { return m_knife_kills; }
+    const KnifeKills& knife_kills() const { return m_knife_kills; }
     virtual void RenderCamAttached(IDSGraphManager* DM);
 
     virtual void shedule_Update(u32 T);
@@ -957,6 +961,7 @@ private:
 
 private:
     CLocationManager* m_location_manager;
+    KnifeKills m_knife_kills;
 
 public:
     IC const CLocationManager& locations() const
