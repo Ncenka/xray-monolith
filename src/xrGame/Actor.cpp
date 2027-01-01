@@ -3272,6 +3272,11 @@ bool CActor::FindKnifeKillTarget(KnifeKillTarget& target, float chance)
         if (choices.empty())
             continue;
 
+        IKinematicsAnimated* const animated = smart_cast<IKinematicsAnimated*>(npc->Visual());
+        if (!animated || !animated->LoadMotionFile(m_knife_kills.men_clips.c_str()) ||
+            !animated->ID_Cycle_Safe(choices.front()->npc_motion).valid())
+            continue;
+
         nearest = distance + angle;
         target.npc = npc;
         target.definition = choices.front();
